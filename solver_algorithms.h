@@ -19,6 +19,7 @@ bool col_contains(mask m[9][9], int x, int d);
 
 bool find_naked_single(mask m[9][9], int x, int y);
 bool find_hidden_single(mask m[9][9], int x, int y);
+bool reduce_candidates(mask m[9][9], int box_row, int box_col);
 
 bool puzzle_is_solved(mask m[9][9]);
 

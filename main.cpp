@@ -67,7 +67,8 @@ int main () {
         */
 
         
-        bool update_flag;
+        bool update_flag = false;
+        bool reduce_candidates_attempted = false;
         int no_update_count = 0;
         int i{0};
         std::string input;
@@ -92,6 +93,15 @@ int main () {
                             if (find_hidden_single(puzzle, row, col)) update_flag = true;
                         }
                     }
+                } else if (method == "reduce candidates") {
+                    for (int box_row = 0; box_row < 3; ++box_row) {
+                        for (int box_col = 0; box_col < 3; ++box_col) {
+                            if (reduce_candidates(puzzle, box_row, box_col)) update_flag = true;
+                        }
+                    }
+                } else {
+                    std::cerr << "Unknown method: " << method << std::endl;
+                    break;
                 }
             
             decimal_print_puzzle(puzzle);
@@ -99,30 +109,51 @@ int main () {
             std::cout << "Update = " << update_flag << std::endl;
             std::cout << "Method = " << method << std::endl;
 
+            if (method == "reduce candidates" && update_flag == true) {
+
+                method = "naked single";
+                std::cout << "Switching to naked single method." << std::endl;
+
+            }
+
+
             if (update_flag == false) {
+
                 no_update_count++;
-                if(no_update_count >= 10) { // Prevent infinite loop
-                    std::cout << "No updates made for 10 consecutive iterations. Exiting." << std::endl;
-                    break;
+
+                if(no_update_count >= 5) { // Prevent infinite loop
+                    if (method != "reduce candidates" && !reduce_candidates_attempted) {
+                        method = "reduce candidates";
+                        reduce_candidates_attempted = true;
+                        no_update_count = 0; // Reset the counter
+                        std::cout << "Switching to reduce candidates method." << std::endl;
+                        std::cout << std::endl;
+                        continue;
+                    } else {
+                        std::cout << "No further progress can be made. Exiting." << std::endl;
+                        break;
+                    }
                 }
-                if(puzzle_is_solved(puzzle)) {
-                    std::cout << "Puzzle solved!" << std::endl;
-                    break;
-                }
+
                 if (method == "naked single") {
                     method = "hidden single";
                     std::cout << "Switching to hidden single method." << std::endl;
-                } else if (method == "hidden single") {
+                } 
+                else if (method == "hidden single") {
                     method = "naked single";
                     std::cout << "Switching to naked single method." << std::endl;
-                } else {
-                    std::cout << "No updates made. Exiting." << std::endl;
-                    break;
                 }
             }
-
+            
             std::cout << std::endl;
-        }
+
+            if(puzzle_is_solved(puzzle)) {
+                std::cout << "Puzzle solved!" << std::endl;
+                break;
+            }
+
+        } // end of while true loop
+
     } catch (const std::exception& e) {
         std::cerr << "Exception: " << e.what() << std::endl;
     } catch (...) {

@@ -1,6 +1,9 @@
 #include <bitset>
 #include <cstdint>
 #include <stdexcept>
+#include <vector>
+#include <utility>
+#include <algorithm>
 
 #include "solver_algorithms.h"
 /*
@@ -64,7 +67,7 @@ bool row_contains(mask m[9][9], int x, int d) {
 
 /*
  * @param x the row of a cell in the square of interest
- * @param y the column of a cell in the squar of interest
+ * @param y the column of a cell in the square of interest
  * @param d the number to search for
  */
 bool square_contains(mask m[9][9], int x, int y, int d) {
@@ -141,6 +144,15 @@ bool find_naked_single (mask m[9][9], int x, int y) {
 
 }
 
+/*
+@param m the puzzle to consider
+@param x the row of the cell of interest
+@param y the column of the cell of interest
+@brief This function checks if a cell has a hidden single candidate. A hidden single is a
+    candidate that is the only possible candidate for a number in a row, column, or square. If a hidden single is found, 
+    it sets the cell to that candidate and returns true. If no hidden single is found, it returns false.   
+@return true if a hidden single is found and the cell is updated, false otherwise.
+*/
 bool find_hidden_single(mask m[9][9], int x, int y) {
 
     if (count(m[x][y]) == 1) {
@@ -193,6 +205,75 @@ bool find_hidden_single(mask m[9][9], int x, int y) {
     return false; // No hidden single found for this cell
 }
 
+bool reduce_candidates(mask m[9][9], int box_row, int box_col) {
+    bool update = false;
+
+    std::vector<std::pair<int, int>> candidates;
+
+    for (int value = 1; value < 10; ++value) {
+
+        candidates.clear();
+
+        // Check each cell in the 3x3 box for the current candidate value
+
+        for (int i = box_row*3; i < (box_row+1)*3; ++i) { 
+            for (int j = box_col*3; j < (box_col+1)*3; ++j) {
+
+                if (has(m[i][j], value)) {
+                    candidates.push_back(std::make_pair(i, j));
+                }
+
+            }
+
+        }
+
+        // If the candidate appears in more than one cell, check if they are all in the same row or column
+
+        if (candidates.size() > 1) {
+            const int row = candidates.front().first;
+            const bool all_in_row = std::all_of(
+                candidates.begin(), 
+                candidates.end(), 
+                [row](const std::pair<int, int>& p) { return p.first == row; }
+            );
+
+            const int col = candidates.front().second;
+            const bool all_in_col = std::all_of(
+                candidates.begin(), 
+                candidates.end(), 
+                [col](const std::pair<int, int>& p) { return p.second == col; }
+            );
+
+            // If all candidates are in the same row, remove this candidate from other cells in that row outside the box
+            if (all_in_row) {
+                for (int j = 0; j < 9; ++j) {
+                    if (j < box_col*3 || j >= (box_col+1)*3) { // Outside the box
+                        if (has(m[row][j], value)) {
+                            remove(m[row][j], value);
+                            update = true;
+                        }
+                    }
+                }
+            }
+            // If all candidates are in the same column, remove this candidate from other cells in that column outside the box
+            if (all_in_col) {
+                for (int i = 0; i < 9; ++i) {
+                    if (i < box_row*3 || i >= (box_row+1)*3) { // Outside the box
+                        remove(m[i][col], value);
+                        update = true;
+                    }
+                }
+            }
+        }
+
+    }
+    return update; // Return whether any updates were made
+}
+/*
+@param m the puzzle to consider
+@return true if the puzzle is solved, false otherwise
+@brief This function checks if the puzzle is solved by checking if each cell has exactly one candidate.
+*/
 bool puzzle_is_solved(mask m[9][9]) {
     for (int row = 0; row < 9; ++row) {
         for (int col = 0; col < 9; ++col) {
