@@ -205,6 +205,14 @@ bool find_hidden_single(mask m[9][9], int x, int y) {
     return false; // No hidden single found for this cell
 }
 
+/*
+@param m the puzzle to consider
+@param box_row the row of the 3x3 box to consider (0, 1, or 2)
+@param box_col the column of the 3x3 box to consider (0, 1, or 2)
+@return true if any candidates were removed, false otherwise
+@brief This function checks each candidate in a 3x3 box to see if it is a hidden single. If a candidate is found to be a hidden single, 
+it removes that candidate from other cells in the same row or column outside of the box. If any candidates are removed, it returns true; otherwise, it returns false.
+*/
 bool reduce_candidates(mask m[9][9], int box_row, int box_col) {
     bool update = false;
 
