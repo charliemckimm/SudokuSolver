@@ -5,7 +5,10 @@
 #include <utility>
 #include <algorithm>
 
+
+#include "puzzle.h"
 #include "solver_algorithms.h"
+
 /*
 bits: 9 8 7 6 5 4 3 2 1 0
       1 1 1 1 1 1 1 1 1 0/SOLVED FLAG
@@ -37,6 +40,9 @@ int count(mask m){
     return __builtin_popcount(m);
 }
 
+/*
+@return the digit if there is only one candidate, otherwise return 0
+*/
 int single_digit(mask m) {
     if (count(m) != 1) {
         return 0;
@@ -57,10 +63,13 @@ bool cell_is(mask m, int d) {
  * @param x the row to search
  * @param d the number to search for
  */
-bool row_contains(mask m[9][9], int x, int d) {
+bool row_contains(const Puzzle& puzzle, int x, int d) {
+
+    if (puzzle.row_solved_count[x] == 9) return false; // If the row is fully solved, no need to check
     if (x > 8) throw std::invalid_argument("row number must be less than 9");
+
     for (int i = 0; i < 9; ++i) {
-        if (cell_is(m[x][i], d)) return true;
+        if (cell_is(puzzle.grid[x][i], d)) return true;
     }
     return false;
 }
@@ -70,15 +79,17 @@ bool row_contains(mask m[9][9], int x, int d) {
  * @param y the column of a cell in the square of interest
  * @param d the number to search for
  */
-bool square_contains(mask m[9][9], int x, int y, int d) {
+bool square_contains(const Puzzle& puzzle, int x, int y, int d) {
 
+    if(puzzle.box_solved_count[x / 3][y / 3] == 9) return false; // If the box is fully solved, no need to check
     if (x > 8 || y > 8) throw std::invalid_argument ("row and column values must not exceed 8");
+
     int a = x/3;
     int b = y/3;
 
     for (int i = 3*a; i < 3*(a+1); ++i) {
         for (int j = 3*b; j < 3*(b+1); ++j) {
-            if (cell_is(m[i][j], d)) return true;
+            if (cell_is(puzzle.grid[i][j], d)) return true;
         }
     }
     return false;
@@ -88,10 +99,13 @@ bool square_contains(mask m[9][9], int x, int y, int d) {
  * @param x the column to search
  * @param d the number to search for
  */
-bool col_contains(mask m[9][9], int x, int d) {
+bool col_contains(const Puzzle& puzzle, int x, int d) {
+    
+    if (puzzle.col_solved_count[x] == 9) return false; // If the column is fully solved, no need to check
     if (x > 8) throw std::invalid_argument("column number must be less than 9");
+    
     for (int i = 0; i < 9; ++i) {
-        if (cell_is(m[i][x], d)) return true;
+        if (cell_is(puzzle.grid[i][x], d)) return true;
     }
     return false;
 }
@@ -105,37 +119,41 @@ bool col_contains(mask m[9][9], int x, int d) {
  * If the cell has no candidates left after removal, it throws a logic_error.
  * A naked single is a cell that has only one candidate left, and this function will not remove that candidate.
 */
-bool find_naked_single (mask m[9][9], int x, int y) {
+bool find_naked_single(Puzzle& puzzle, int x, int y) {
     bool update = false;
 
-    if (count(m[x][y]) == 1) {
+    if (count(puzzle.grid[x][y]) == 1) {
         return false;
     } else {
 
         for (int i = 1; i < 10; ++i) {
 
-            if ((row_contains(m, x, i)) && has(m[x][y], i)) {
-                remove(m[x][y], i);
+            if ((row_contains(puzzle, x, i)) && has(puzzle.grid[x][y], i)) {
+                remove(puzzle.grid[x][y], i);
                 update = true;
             }
 
-            if ((col_contains(m, y, i)) && has(m[x][y], i)) {
-                remove(m[x][y], i);
+            if ((col_contains(puzzle, y, i)) && has(puzzle.grid[x][y], i)) {
+                remove(puzzle.grid[x][y], i);
                 update = true;
             }
 
-            if ((square_contains(m, x, y, i)) && has(m[x][y], i)) {
-                remove(m[x][y], i);
+            if ((square_contains(puzzle, x, y, i)) && has(puzzle.grid[x][y], i)) {
+                remove(puzzle.grid[x][y], i);
                 update = true;
             }
         }
 
-        if (count(m[x][y]) == 2 && has(m[x][y], 0)) {
-            remove(m[x][y], 0);
+        if (count(puzzle.grid[x][y]) == 2 && has(puzzle.grid[x][y], 0)) {
+            remove(puzzle.grid[x][y], 0);
+            ++puzzle.number_solved_count[single_digit(puzzle.grid[x][y]) - 1];
+            ++puzzle.row_solved_count[x];
+            ++puzzle.col_solved_count[y];
+            ++puzzle.box_solved_count[x / 3][y / 3];
             update = true;
         }
 
-        if ((m[x][y] & ALL) == 0) {
+        if ((puzzle.grid[x][y] & ALL) == 0) {
             throw std::logic_error("Cell has no candidates left");
         }
 
@@ -153,18 +171,22 @@ bool find_naked_single (mask m[9][9], int x, int y) {
     it sets the cell to that candidate and returns true. If no hidden single is found, it returns false.   
 @return true if a hidden single is found and the cell is updated, false otherwise.
 */
-bool find_hidden_single(mask m[9][9], int x, int y) {
+bool find_hidden_single(Puzzle& puzzle, int x, int y) {
 
-    if (count(m[x][y]) == 1) {
+    if (count(puzzle.grid[x][y]) == 1) {
         return false;
     }
     
-    if (count(m[x][y]) == 2 && has(m[x][y], 0)) {
-        remove(m[x][y], 0);
+    if (count(puzzle.grid[x][y]) == 2 && has(puzzle.grid[x][y], 0)) {
+        remove(puzzle.grid[x][y], 0);
+        ++puzzle.number_solved_count[single_digit(puzzle.grid[x][y]) - 1];
+        ++puzzle.row_solved_count[x];
+        ++puzzle.col_solved_count[y];
+        ++puzzle.box_solved_count[x / 3][y / 3];
         return true; // Removed the solved flag, indicating an update
     }
 
-    if ((m[x][y] & ALL) == 0) {
+    if ((puzzle.grid[x][y] & ALL) == 0) {
         throw std::logic_error("Cell has no candidates left");
     }
     
@@ -173,7 +195,7 @@ bool find_hidden_single(mask m[9][9], int x, int y) {
 
     for (int value = 1; value < 10; ++value) { // loop through candidates 1-9
 
-        if (!has(m[x][y], value)) {
+        if (!has(puzzle.grid[x][y], value)) {
             continue; // skip if the candidate is not present in the cell
         }
 
@@ -184,20 +206,24 @@ bool find_hidden_single(mask m[9][9], int x, int y) {
 
 
         for (int j = 0; j < 9; ++j) {
-            if (has(m[x][j], value)) row_count++;
-            if (has(m[j][y], value)) col_count++;
+            if (has(puzzle.grid[x][j], value)) row_count++;
+            if (has(puzzle.grid[j][y], value)) col_count++;
             
         }
 
         for (int r = box_row; r < box_row + 3; ++r) {
             for (int c = box_col; c < box_col + 3; ++c) {
-                if (has(m[r][c], value)) box_count++;
+                if (has(puzzle.grid[r][c], value)) box_count++;
             }
         }
 
         if (row_count == 1 || col_count == 1 || box_count == 1) {
             // This candidate is a hidden single in this cell
-            m[x][y] = digit_mask(value); // Set the cell to this candidate only
+            puzzle.grid[x][y] = digit_mask(value); // Set the cell to this candidate only
+            ++puzzle.number_solved_count[value - 1];
+            ++puzzle.row_solved_count[x];
+            ++puzzle.col_solved_count[y];
+            ++puzzle.box_solved_count[x / 3][y / 3];
             return true; // Hidden single found and updated
         }
     }
@@ -213,7 +239,7 @@ bool find_hidden_single(mask m[9][9], int x, int y) {
 @brief This function checks each candidate in a 3x3 box to see if it is a hidden single. If a candidate is found to be a hidden single, 
 it removes that candidate from other cells in the same row or column outside of the box. If any candidates are removed, it returns true; otherwise, it returns false.
 */
-bool reduce_candidates(mask m[9][9], int box_row, int box_col) {
+bool reduce_candidates(Puzzle& puzzle, int box_row, int box_col) {
     bool update = false;
 
     std::vector<std::pair<int, int>> candidates;
@@ -227,7 +253,7 @@ bool reduce_candidates(mask m[9][9], int box_row, int box_col) {
         for (int i = box_row*3; i < (box_row+1)*3; ++i) { 
             for (int j = box_col*3; j < (box_col+1)*3; ++j) {
 
-                if (has(m[i][j], value)) {
+                if (has(puzzle.grid[i][j], value)) {
                     candidates.push_back(std::make_pair(i, j));
                 }
 
@@ -256,8 +282,8 @@ bool reduce_candidates(mask m[9][9], int box_row, int box_col) {
             if (all_in_row) {
                 for (int j = 0; j < 9; ++j) {
                     if (j < box_col*3 || j >= (box_col+1)*3) { // Outside the box
-                        if (has(m[row][j], value)) {
-                            remove(m[row][j], value);
+                        if (has(puzzle.grid[row][j], value)) {
+                            remove(puzzle.grid[row][j], value);
                             update = true;
                         }
                     }
@@ -267,7 +293,7 @@ bool reduce_candidates(mask m[9][9], int box_row, int box_col) {
             if (all_in_col) {
                 for (int i = 0; i < 9; ++i) {
                     if (i < box_row*3 || i >= (box_row+1)*3) { // Outside the box
-                        remove(m[i][col], value);
+                        remove(puzzle.grid[i][col], value);
                         update = true;
                     }
                 }
@@ -282,10 +308,10 @@ bool reduce_candidates(mask m[9][9], int box_row, int box_col) {
 @return true if the puzzle is solved, false otherwise
 @brief This function checks if the puzzle is solved by checking if each cell has exactly one candidate.
 */
-bool puzzle_is_solved(mask m[9][9]) {
+bool puzzle_is_solved(const Puzzle& puzzle) {
     for (int row = 0; row < 9; ++row) {
         for (int col = 0; col < 9; ++col) {
-            if (count(m[row][col]) != 1) {
+            if (count(puzzle.grid[row][col]) != 1) {
                 return false;
             }
         }
