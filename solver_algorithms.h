@@ -1,7 +1,7 @@
 #ifndef SOLVER_ALGORITHMS_H
 #define SOLVER_ALGORITHMS_H
 
-#include "puzzle.h"
+#include "puzzle.cpp"
 
 mask digit_mask(int d);
 bool has(mask m, int d);

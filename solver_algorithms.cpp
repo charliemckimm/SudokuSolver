@@ -6,7 +6,7 @@
 #include <algorithm>
 
 
-#include "puzzle.h"
+#include "puzzle.cpp"
 #include "solver_algorithms.h"
 
 /*

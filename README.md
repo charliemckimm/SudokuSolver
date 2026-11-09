@@ -7,4 +7,4 @@ To build from a terminal opened in the project folder, run:
 .\build.bat
 ```
 
-This compiles `main.cpp`, `puzzle.cpp`, and `solver_algorithms.cpp` into `main.exe`. It requires `g++` to be installed and available on your `PATH`. In VS Code, **Ctrl+Shift+B** runs the same build script.
+This compiles `main.cpp` and `solver_algorithms.cpp` into `main.exe`, including the Puzzle class from `puzzle.cpp`. It requires `g++` to be installed and available on your `PATH`. In VS Code, **Ctrl+Shift+B** runs the same build script.
