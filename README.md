@@ -1,5 +1,5 @@
 # SudokuSolver
-A console-based C++ Sudoku solver that uses bitmasks to track candidates and applies naked- and hidden-single strategies. The `Puzzle` class stores the 9x9 candidate grid and solved count for each digit.
+A console-based C++ Sudoku solver that uses bitmasks to track candidates and applies naked- and hidden-single strategies. The `Puzzle` class stores the 9x9 candidate grid and caches of solved digits for each row, column, and box.
 
 To build from a terminal opened in the project folder, run:
 

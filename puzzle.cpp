@@ -16,20 +16,25 @@ class Puzzle {
 public:
     mask grid[9][9];
     mask unsolved_grid[9][9];
-    int number_solved_count[9];
-    int row_solved_count[9];
-    int col_solved_count[9];
-    int box_solved_count[3][3];
 
-    Puzzle() : grid{}, number_solved_count{} {
+    // Digit caches
+    mask row_cache[9]{};
+    mask col_cache[9]{};
+    mask box_cache[3][3]{};
+
+    Puzzle() 
+    : grid{}, unsolved_grid{} {
         for (int row = 0; row < 9; ++row) {
             for (int col = 0; col < 9; ++col) {
                 grid[row][col] = ALL | 1;
+                unsolved_grid[row][col] = ALL | 1;
             }
         }
+        rebuild_caches();
     }
 
-    explicit Puzzle(const int initial_grid[9][9]) : grid{}, number_solved_count{} {
+    explicit Puzzle(const int initial_grid[9][9]) 
+    : grid{}, unsolved_grid{} {
         for (int row = 0; row < 9; ++row) {
             for (int col = 0; col < 9; ++col) {
                 const int value = initial_grid[row][col];
@@ -43,7 +48,52 @@ public:
                 } else {
                     grid[row][col] = mask(1u << value);
                     unsolved_grid[row][col] = mask(1u << value);
-                    ++number_solved_count[value - 1];
+                }
+            }
+        }
+        rebuild_caches();
+    }
+
+    void reset() {
+        for (int row = 0; row < 9; ++row) {
+            for (int col = 0; col < 9; ++col) {
+                grid[row][col] = unsolved_grid[row][col];
+            }
+        }
+        rebuild_caches();
+    }
+
+    void record_solved_digit(int row, int col) {
+        const mask cell = grid[row][col];
+        const mask digit = cell & ALL;
+        if ((cell & 1u) != 0 || digit == 0 || (digit & (digit - 1)) != 0) {
+            throw std::logic_error("Only a solved cell can be added to digit caches");
+        }
+
+        row_cache[row] |= digit;
+        col_cache[col] |= digit;
+        box_cache[row / 3][col / 3] |= digit;
+
+    }
+
+    void rebuild_caches() {
+        for (int i = 0; i < 9; ++i) {
+            row_cache[i] = 0;
+            col_cache[i] = 0;
+        }
+
+        for (int r = 0; r < 3; ++r) {
+            for (int c = 0; c < 3; ++c) {
+                box_cache[r][c] = 0;
+            }
+        }
+
+        for (int row = 0; row < 9; ++row) {
+            for (int col = 0; col < 9; ++col) {
+                mask cell = grid[row][col];
+
+                if ((cell & 1u) == 0) {
+                    record_solved_digit(row, col);
                 }
             }
         }
@@ -92,14 +142,6 @@ public:
         }
         std::cout << std::endl;
     }
-
-    void reset() {
-        for (int row = 0; row < 9; ++row) {
-            for (int col = 0; col < 9; ++col) {
-                grid[row][col] = unsolved_grid[row][col];
-            }
-    }
-}
 
 private:
     static void binary_print_mask(mask m) {

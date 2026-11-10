@@ -6,7 +6,7 @@
 #include "solver_algorithms.h"
 #include "puzzle.cpp"
 
-#define RUNS 1000
+#define RUNS 10000
 
 //   const auto start = std::chrono::steady_clock::now();
 
@@ -82,9 +82,6 @@ int main () {
                     std::cout << i << " iterations ran." << std::endl;
                     std::cout << "Update = " << update_flag << std::endl;
                     std::cout << "Method = " << method << std::endl;
-                    for (int num = 1; num <= 9; ++num) {
-                        std::cout << "Number " << num << " solved count: " << puzzle.number_solved_count[num - 1] << std::endl;
-                    }
                 }
 
                 if (method == "reduce candidates" && update_flag == true) {

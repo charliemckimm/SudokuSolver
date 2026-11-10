@@ -4,13 +4,13 @@ import re
 import subprocess
 from datetime import datetime
 from pathlib import Path
+import argparse
 
 from openpyxl import Workbook
 
 # Edit these settings before running the script.
 EXECUTABLE = Path(r"C:\Users\charl\projects\SudokuSolver\main.exe")
 EXE_ARGS = []  # Example: ["--size", "1000"]
-RUNS = 20
 
 # Matches a line like "Elapsed time: 12.34 ms".
 # The first group in parentheses must capture the number.
@@ -22,18 +22,39 @@ TIME_UNIT = "ms"
 
 
 def main():
+
+    parser = argparse.ArgumentParser(
+        description="Run an executable repeatedly and save its reported times to Excel."
+    )
+    parser.add_argument(
+        "-r", "--runs",
+        type=int,
+        default=10,
+        help=f"Number of runs to perform (default: 10)",
+    )
+    parser.add_argument(
+        "--log_file",
+        action="store_true",
+        help="Log the output of each run to a text file (default: False)"
+    )
+
+    args = parser.parse_args()
+    RUNS = args.runs
+    LOG_FILE = args.log_file
+
     executable = EXECUTABLE.expanduser().resolve()
     if not executable.is_file():
         raise SystemExit(f"Executable not found: {executable}")
     if RUNS < 1:
         raise SystemExit("RUNS must be at least 1.")
 
-    workbook = Workbook()
-    sheet = workbook.active
-    sheet.title = "Run Times"
-    sheet.append(["Run", f"Elapsed time ({TIME_UNIT})", "Status"])
-    sheet.column_dimensions["B"].width = 18
-    sheet.column_dimensions["D"].width = 13
+    if LOG_FILE:
+        workbook = Workbook()
+        sheet = workbook.active
+        sheet.title = "Run Times"
+        sheet.append(["Run", f"Elapsed time ({TIME_UNIT})", "Status"])
+        sheet.column_dimensions["B"].width = 18
+        sheet.column_dimensions["D"].width = 13
 
     try:
         for run in range(1, RUNS + 1):
@@ -56,7 +77,8 @@ def main():
                 elapsed = float(match.group(1))
                 status = "OK"
 
-            sheet.append([run, elapsed, status])
+            if LOG_FILE:
+                sheet.append([run, elapsed, status])
             if elapsed is None:
                 print(f"Run {run}/{RUNS}: {status}")
                 print(result.stdout.strip() or "(No console output)")
@@ -67,20 +89,21 @@ def main():
     except OSError as error:
         print(f"Could not launch the executable: {error}")
     finally:
-        timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
-        output = Path(r"C:\Users\charl\projects\SudokuSolver\RunTimes") / f"run_times_{timestamp}.xlsx"
+        if LOG_FILE:
+            timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
+            output = Path(r"C:\Users\charl\projects\SudokuSolver\RunTimes") / f"run_times_{timestamp}.xlsx"
 
-        last_run_row = sheet.max_row
-        sheet["D1"] = f"Average ({TIME_UNIT})"
+            last_run_row = sheet.max_row
+            sheet["D1"] = f"Average ({TIME_UNIT})"
 
-        if last_run_row > 1:
-            time_range = f"B2:B{last_run_row}"
-            sheet[f"D2"] = f"=AVERAGE(B2:B{last_run_row})"
+            if last_run_row > 1:
+                time_range = f"B2:B{last_run_row}"
+                sheet[f"D2"] = f"=AVERAGE(B2:B{last_run_row})"
 
-        with output.open("xb") as file:
-            workbook.save(file)
+            with output.open("xb") as file:
+                workbook.save(file)
 
-        print(f"Saved {sheet.max_row - 1} run(s) to {output}")
+            print(f"Saved {sheet.max_row - 1} run(s) to {output}")
 
 
 if __name__ == "__main__":
