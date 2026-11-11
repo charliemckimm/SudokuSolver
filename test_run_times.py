@@ -57,6 +57,9 @@ def main():
         sheet.column_dimensions["D"].width = 13
 
     try:
+
+        average = 0
+
         for run in range(1, RUNS + 1):
             result = subprocess.run(
                 [str(executable), *EXE_ARGS],
@@ -84,11 +87,16 @@ def main():
                 print(result.stdout.strip() or "(No console output)")
             else:
                 print(f"Run {run}/{RUNS}: {elapsed} {TIME_UNIT}")
+                average += (elapsed - average) / run
+            
     except KeyboardInterrupt:
         print("\nStopped early. Saving completed runs.")
     except OSError as error:
         print(f"Could not launch the executable: {error}")
     finally:
+
+        print(f"\nAverage time per run: {average:.7f} {TIME_UNIT}\n")
+
         if LOG_FILE:
             timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
             output = Path(r"C:\Users\charl\projects\SudokuSolver\RunTimes") / f"run_times_{timestamp}.xlsx"
@@ -104,7 +112,6 @@ def main():
                 workbook.save(file)
 
             print(f"Saved {sheet.max_row - 1} run(s) to {output}")
-
 
 if __name__ == "__main__":
     main()
