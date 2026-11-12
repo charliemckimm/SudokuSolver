@@ -8,11 +8,16 @@
 #include "solver_algorithms.h"
 #include "puzzle.cpp"
 
-#define RUNS 1
+#define RUNS 1000
 
 //   const auto start = std::chrono::steady_clock::now();
 
+void print_breaker() {
+    std::cout << "--------------------------------------------------" << std::endl;
+}
+
 int main () {
+
 
     int input[9][9] = {
         {0,1,0, 7,0,0, 0,0,5},
@@ -28,24 +33,22 @@ int main () {
         {0,9,0, 0,5,8, 0,4,0}
     };
 
-    std::cout << std::boolalpha; // Print boolean values as true/false instead of 1/0
+    std::cout << std::boolalpha << std::endl; // Print boolean values as true/false instead of 1/0
 
 
     try {
         
         Puzzle puzzle(input);
 
-        bool print_debug_data = false;
         bool print_intermediate_steps = false;
-        bool single_run_debug_data = true;
-
-        bool update_flag = false;
-        bool reduce_candidates_attempted = false;
+        bool single_run_debug_data = false;
 
         std::vector<std::pair<int, std::string>> methods_log; // To store the steps for debugging
 
-        int no_update_count = 0;
         int i{0};
+
+        std::cout << "Initial puzzle:" << std::endl << std::endl;
+        puzzle.decimal_print();
 
         std::cout << "Starting the solver..." << std::endl << std::endl;
         const auto start = std::chrono::steady_clock::now();
@@ -53,17 +56,16 @@ int main () {
         for (i = 0; i < RUNS; ++i) {
 
             int step {0};
+            int no_update_count = 0;
+
+            bool update_flag = false;
+            bool reduce_candidates_attempted = false;
 
             std::string method = "hidden single";
 
             if (single_run_debug_data) {
                 methods_log.clear(); // Clear the log for each run
                 if (single_run_debug_data) methods_log.push_back({step, method});
-            }
-
-            if (print_debug_data) {
-                std::cout << "Initial puzzle:" << std::endl;
-                puzzle.decimal_print();
             }
 
 
@@ -81,19 +83,28 @@ int main () {
                     if (method == "naked single") {
                         for (int row = 0; row < 9; ++row) {
                             for (int col = 0; col < 9; ++col) {
-                                if (find_naked_single(puzzle, row, col)) update_flag = true;
+                                if (find_naked_single(puzzle, row, col)) {
+                                    update_flag = true;
+                                    no_update_count = 0;
+                                }
                             }
                         }
                     } else if (method == "hidden single") {
                         for (int row = 0; row < 9; ++row) {
                             for (int col = 0; col < 9; ++col) {
-                                if (find_hidden_single(puzzle, row, col)) update_flag = true;
+                                if (find_hidden_single(puzzle, row, col)) {
+                                    update_flag = true;
+                                    no_update_count = 0;
+                                }
                             }
                         }
                     } else if (method == "reduce candidates") {
                         for (int box_row = 0; box_row < 3; ++box_row) {
                             for (int box_col = 0; box_col < 3; ++box_col) {
-                                if (reduce_candidates(puzzle, box_row, box_col)) update_flag = true;
+                                if (reduce_candidates(puzzle, box_row, box_col)) {
+                                    update_flag = true;
+                                    no_update_count = 0;
+                                }
                             }
                         }
                     } else {
@@ -152,25 +163,27 @@ int main () {
 
                 if (puzzle_is_solved(puzzle)) break; // Exit the loop if the puzzle is solved
         
-
             } // end of while(true) loop
 
-
-
-            if (print_debug_data) {
-                std::cout << "Puzzle solved!" << std::endl;
-                puzzle.decimal_print();
+            if (single_run_debug_data) {
+                std::cout << std::endl << "Puzzle solved: " << puzzle_is_solved(puzzle) << std::endl;
+                std::cout << "Total steps taken: " << step << std::endl;
             }
 
-            if (single_run_debug_data) std::cout << "Total steps taken: " << step << std::endl;
-
-            puzzle.reset(); // Reset the puzzle for the next run
+            if (i + 1 < RUNS) puzzle.reset(); // Reset the puzzle for the next run
 
         }
 
         const auto end = std::chrono::steady_clock::now();
         const std::chrono::duration<double, std::milli> elapsed = end - start;
-        std::cout << std::endl << "Solver finished after " << i << " runs." << std::endl;
+
+        std::cout <<  "Solver finished after " << i << " runs." << std::endl << std::endl;
+        std::cout << "Final puzzle state after last run:" << std::endl << std::endl;
+        puzzle.decimal_print();
+        std::cout << "Puzzle solved: " << puzzle_is_solved(puzzle) << std::endl << std::endl;
+
+        print_breaker();
+        std::cout << "SOLVER RUN TIME STATISTICS:" << std::endl;
         std::cout << "Total Time for " << RUNS << " runs: " << elapsed.count() << " ms" << std::endl;
 
         std::cout << "Number of Solves: " << RUNS << std::endl;
