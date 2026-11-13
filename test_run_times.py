@@ -10,7 +10,7 @@ from openpyxl import Workbook
 
 # Edit these settings before running the script.
 EXECUTABLE = Path(r"C:\Users\charl\projects\SudokuSolver\main.exe")
-EXE_ARGS = []  # Example: ["--size", "1000"]
+EXE_ARGS = ["easy", "1"]  # Use the same puzzle for comparable timings.
 
 # Matches a line like "Elapsed time: 12.34 ms".
 # The first group in parentheses must capture the number.

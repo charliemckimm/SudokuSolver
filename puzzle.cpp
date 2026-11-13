@@ -14,8 +14,12 @@ int single_digit(mask m);
 
 class Puzzle {
 public:
-    mask grid[9][9];
-    mask unsolved_grid[9][9];
+    mask grid[9][9]; // working grid, where puzzle is solved
+    mask unsolved_grid[9][9]; // original unsolved grid, used for resetting the puzzle
+    int puzzle_ID; // Unique identifier for the puzzle
+    double difficulty_value; // Difficulty value of the puzzle
+    std::string filename; // Filename from which the puzzle was read
+
 
     // Digit caches
     mask row_cache[9]{};

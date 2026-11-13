@@ -6,9 +6,10 @@
 
 
 #include "solver_algorithms.h"
+#include "load_puzzle.h"
 #include "puzzle.cpp"
 
-#define RUNS 1000
+#define RUNS 1
 
 //   const auto start = std::chrono::steady_clock::now();
 
@@ -16,39 +17,30 @@ void print_breaker() {
     std::cout << "--------------------------------------------------" << std::endl;
 }
 
-int main () {
-
-
-    int input[9][9] = {
-        {0,1,0, 7,0,0, 0,0,5},
-        {0,0,0, 9,0,0, 0,6,0},
-        {2,0,0, 0,1,6, 0,0,4},
-
-        {0,0,0, 0,7,0, 0,0,0},
-        {9,0,0, 0,0,0, 5,0,0},
-        {0,5,0, 0,4,1, 0,8,0},
-
-        {0,0,3, 0,0,0, 0,0,2},
-        {0,0,0, 6,0,0, 0,0,0},
-        {0,9,0, 0,5,8, 0,4,0}
-    };
-
-    std::cout << std::boolalpha << std::endl; // Print boolean values as true/false instead of 1/0
-
-
+int main (int argc, char* argv[]) {
     try {
-        
-        Puzzle puzzle(input);
 
         bool print_intermediate_steps = false;
         bool single_run_debug_data = false;
+        bool print_puzzle_data = true;
+
+        // Load Puzzle
+        const LoadedPuzzle loaded = load_puzzle(argc, argv);
+        Puzzle puzzle(loaded.grid);
+
+        std::cout << std::boolalpha << std::endl; // Print boolean values as true/false instead of 1/0
 
         std::vector<std::pair<int, std::string>> methods_log; // To store the steps for debugging
 
         int i{0};
 
-        std::cout << "Initial puzzle:" << std::endl << std::endl;
-        puzzle.decimal_print();
+        if (print_puzzle_data) {
+            std::cout << "Puzzle ID: " << loaded.id << std::endl;
+            std::cout << "Difficulty Value: " << loaded.difficulty_value << std::endl;
+            std::cout << "File Location: " << loaded.filename << std::endl << std::endl;
+            std::cout << "Initial puzzle:" << std::endl << std::endl;
+            puzzle.decimal_print();
+        }
 
         std::cout << "Starting the solver..." << std::endl << std::endl;
         const auto start = std::chrono::steady_clock::now();
@@ -182,12 +174,14 @@ int main () {
         puzzle.decimal_print();
         std::cout << "Puzzle solved: " << puzzle_is_solved(puzzle) << std::endl << std::endl;
 
-        print_breaker();
-        std::cout << "SOLVER RUN TIME STATISTICS:" << std::endl;
-        std::cout << "Total Time for " << RUNS << " runs: " << elapsed.count() << " ms" << std::endl;
+        if (puzzle_is_solved(puzzle)){
+            print_breaker();
+            std::cout << "SOLVER RUN TIME STATISTICS:" << std::endl;
+            std::cout << "Total Time for " << RUNS << " runs: " << elapsed.count() << " ms" << std::endl;
 
-        std::cout << "Number of Solves: " << RUNS << std::endl;
-        std::cout << "Average Time Per Solve: " << elapsed.count() / RUNS << " ms" << std::endl;
+            std::cout << "Number of Solves: " << RUNS << std::endl;
+            std::cout << "Average Time Per Solve: " << elapsed.count() / RUNS << " ms" << std::endl;
+        }
 
         if (single_run_debug_data) {
             std::cout << std::endl << "Roadmap of methods used in the last run:" << std::endl;
@@ -203,12 +197,12 @@ int main () {
         }
 
     } catch (const std::exception& e) {
-        std::cerr << "Exception: " << e.what() << std::endl;
+        std::cerr << e.what() << std::endl;
+        return 1;
     } catch (...) {
         std::cerr << "Unknown exception occurred." << std::endl;
+        return 1;
     }     
-
-    std::cout << std::endl;
     return 0;
 
 }
