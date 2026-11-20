@@ -4,6 +4,7 @@
 #include <vector>
 #include <utility>
 #include <algorithm>
+#include <array>
 
 
 #include "puzzle.cpp"
@@ -205,8 +206,7 @@ bool find_hidden_single(Puzzle& puzzle, int x, int y) {
 @param box_row the row of the 3x3 box to consider (0, 1, or 2)
 @param box_col the column of the 3x3 box to consider (0, 1, or 2)
 @return true if any candidates were removed, false otherwise
-@brief This function checks each candidate in a 3x3 box to see if it is a hidden single. If a candidate is found to be a hidden single, 
-it removes that candidate from other cells in the same row or column outside of the box. If any candidates are removed, it returns true; otherwise, it returns false.
+@brief 
 */
 bool reduce_candidates(Puzzle& puzzle, int box_row, int box_col) {
     bool update = false;
@@ -274,10 +274,115 @@ bool reduce_candidates(Puzzle& puzzle, int box_row, int box_col) {
     }
     return update; // Return whether any updates were made
 }
+// Remove a naked pair's digits from other cells in its row, column, or box.
+bool find_naked_pairs(Puzzle& puzzle) {
+    using Unit = std::array<std::pair<int, int>, 9>;
+    bool update = false;
+
+    const auto eliminate_pairs = [&puzzle, &update](const Unit& unit) {
+        for (int first = 0; first < 9; ++first) {
+            const auto position = unit[first];
+            const mask cell = puzzle.grid[position.first][position.second];
+            const mask pair = cell & ALL;
+            if (!has(cell, 0) || count(pair) != 2) continue; // skip unless it is unsolved and has two candidates
+
+            int matches = 0;
+            for (const auto& other : unit) {
+                const mask candidate = puzzle.grid[other.first][other.second];
+                if (has(candidate, 0) && (candidate & ALL) == pair) ++matches;
+            }
+            if (matches != 2) continue;
+
+            // The two matching cells reserve these digits within this unit.
+            for (const auto& other : unit) {
+                mask& candidate = puzzle.grid[other.first][other.second];
+                if (!has(candidate, 0) || (candidate & ALL) == pair) continue;
+                const mask before = candidate;
+                candidate &= static_cast<mask>(~pair);
+                if ((candidate & ALL) == 0) {
+                    throw std::logic_error("Cell has no candidates left");
+                }
+                update |= candidate != before;
+            }
+        }
+    };
+
+    for (int index = 0; index < 9; ++index) {
+        Unit row, col, box;
+        for (int offset = 0; offset < 9; ++offset) {
+            row[offset] = {index, offset};
+            col[offset] = {offset, index};
+            box[offset] = {(index / 3) * 3 + offset / 3,
+                           (index % 3) * 3 + offset % 3};
+        }
+        eliminate_pairs(row);
+        eliminate_pairs(col);
+        eliminate_pairs(box);
+    }
+    return update;
+}
+
+// Restrict two cells to digits that occur only in those cells within a unit.
+// Returns true only when candidates are removed; solved flags are preserved.
+bool find_hidden_pairs(Puzzle& puzzle) {
+    using Unit = std::array<std::pair<int, int>, 9>;
+    bool update = false;
+
+    const auto restrict_pairs = [&puzzle, &update](const Unit& unit) {
+        mask solved = 0;
+        for (const auto& position : unit) {
+            const mask cell = puzzle.grid[position.first][position.second];
+            if (!has(cell, 0)) solved |= cell & ALL;
+        }
+
+        for (int first = 1; first < 9; ++first) {
+            if (has(solved, first)) continue;
+            for (int second = first + 1; second <= 9; ++second) {
+                if (has(solved, second)) continue;
+                unsigned first_positions = 0;
+                unsigned second_positions = 0;
+                for (int offset = 0; offset < 9; ++offset) {
+                    const auto position = unit[offset];
+                    const mask cell = puzzle.grid[position.first][position.second];
+                    if (!has(cell, 0)) continue;
+                    if (has(cell, first)) first_positions |= 1u << offset;
+                    if (has(cell, second)) second_positions |= 1u << offset;
+                }
+                if (first_positions != second_positions ||
+                    __builtin_popcount(first_positions) != 2) continue;
+
+                const mask keep = digit_mask(first) | digit_mask(second) | 1u;
+                for (int offset = 0; offset < 9; ++offset) {
+                    if ((first_positions & (1u << offset)) == 0) continue;
+                    const auto position = unit[offset];
+                    mask& cell = puzzle.grid[position.first][position.second];
+                    const mask before = cell;
+                    cell &= keep;
+                    update |= cell != before;
+                }
+            }
+        }
+    };
+
+    for (int index = 0; index < 9; ++index) {
+        Unit row, col, box;
+        for (int offset = 0; offset < 9; ++offset) {
+            row[offset] = {index, offset};
+            col[offset] = {offset, index};
+            box[offset] = {(index / 3) * 3 + offset / 3,
+                           (index % 3) * 3 + offset % 3};
+        }
+        restrict_pairs(row);
+        restrict_pairs(col);
+        restrict_pairs(box);
+    }
+    return update;
+}
+
 /*
-@param m the puzzle to consider
+@param puzzle the puzzle to consider
 @return true if the puzzle is solved, false otherwise
-@brief This function checks if the puzzle is solved by checking if each cell has exactly one candidate.
+@brief This function checks if each cell has exactly one candidate and is marked solved.
 */
 bool puzzle_is_solved(const Puzzle& puzzle) {
     for (int row = 0; row < 9; ++row) {

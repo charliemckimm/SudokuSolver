@@ -60,12 +60,10 @@ int main (int argc, char* argv[]) {
         for (i = 0; i < RUNS; ++i) {
 
             int step {0};
-            int no_update_count = 0;
 
             bool update_flag = false;
-            bool reduce_candidates_attempted = false;
 
-            std::string method = "hidden single";
+            std::string method = "naked single";
 
             if (print_method_roadmap) {
                 methods_log.clear(); // Clear the log for each run
@@ -89,7 +87,6 @@ int main (int argc, char* argv[]) {
                             for (int col = 0; col < 9; ++col) {
                                 if (find_naked_single(puzzle, row, col)) {
                                     update_flag = true;
-                                    no_update_count = 0;
                                 }
                             }
                         }
@@ -98,7 +95,6 @@ int main (int argc, char* argv[]) {
                             for (int col = 0; col < 9; ++col) {
                                 if (find_hidden_single(puzzle, row, col)) {
                                     update_flag = true;
-                                    no_update_count = 0;
                                 }
                             }
                         }
@@ -107,10 +103,13 @@ int main (int argc, char* argv[]) {
                             for (int box_col = 0; box_col < 3; ++box_col) {
                                 if (reduce_candidates(puzzle, box_row, box_col)) {
                                     update_flag = true;
-                                    no_update_count = 0;
                                 }
                             }
                         }
+                    } else if (method == "naked pairs") {
+                        update_flag = find_naked_pairs(puzzle);
+                    } else if (method == "hidden pairs"){
+                        update_flag = find_hidden_pairs(puzzle);
                     } else {
                         std::cerr << "Unknown method: " << method << std::endl;
                         break;
@@ -122,7 +121,7 @@ int main (int argc, char* argv[]) {
                     std::cout << "Method = " << method << std::endl;
                 }
 
-                if (method == "reduce candidates" && update_flag == true) {
+                if (method != "naked single" && update_flag) {
 
                     method = "naked single";
                     if (print_method_roadmap) methods_log.push_back({step, method});
@@ -133,39 +132,28 @@ int main (int argc, char* argv[]) {
 
                 if (update_flag == false) {
 
-                    no_update_count++;
-
-                    if(no_update_count >= 5) { // Prevent infinite loop
-                        if (method != "reduce candidates" && !reduce_candidates_attempted) {
-                            method = "reduce candidates";
-                            if (print_method_roadmap) methods_log.push_back({step, method});
-                            reduce_candidates_attempted = true;
-                            no_update_count = 0; // Reset the counter
-                            if (print_method_changes) {
-                                std::cout << "Switching to reduce candidates method." << std::endl << std::endl;
-                            }
-                            continue;
-                        } else {
-                            if (print_solver_messages) std::cout << "No further progress can be made. Exiting." << std::endl;
-                            break;
-                        }
-                    }
-
                     if (method == "naked single") {
                         method = "hidden single";
-                        if (print_method_roadmap) methods_log.push_back({step, method});
-                        if (print_method_changes) std::cout << "Switching to hidden single method." << std::endl;
-                    } 
-                    else if (method == "hidden single") {
-                        method = "naked single";
-                        if (print_method_roadmap) methods_log.push_back({step, method});
-                        if (print_method_changes) std::cout << "Switching to naked single method." << std::endl;
+                    } else if (method == "hidden single") {
+                        method = "reduce candidates";
+                    } else if (method == "reduce candidates") {
+                        method = "naked pairs";
+                    } else if (method == "naked pairs"){
+                        method = "hidden pairs";
+                    } else {
+                        if (print_solver_messages) std::cout << "No further progress can be made. Exiting." << std::endl;
+                        break;
+                    }
+                    if (print_method_roadmap) methods_log.push_back({step, method});
+                    if (print_method_changes) {
+                        std::cout << "Switching to " << method << " method." << std::endl;
                     }
                 }
-                
+
                 if (print_intermediate_steps) std::cout << std::endl;
 
                 if (puzzle_is_solved(puzzle)) break; // Exit the loop if the puzzle is solved
+
         
             } // end of while(true) loop
 

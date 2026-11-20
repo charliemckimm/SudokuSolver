@@ -17,6 +17,8 @@ bool col_contains(const Puzzle& puzzle, int x, int d);
 bool find_naked_single(Puzzle& puzzle, int x, int y);
 bool find_hidden_single(Puzzle& puzzle, int x, int y);
 bool reduce_candidates(Puzzle& puzzle, int box_row, int box_col);
+bool find_naked_pairs(Puzzle& puzzle);
+bool find_hidden_pairs(Puzzle& puzzle);
 
 bool puzzle_is_solved(const Puzzle& puzzle);
 
