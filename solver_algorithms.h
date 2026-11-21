@@ -31,4 +31,9 @@ bool find_xy_wing(Puzzle& puzzle);
 // Returns true if candidates were removed; leaves new singles unsolved.
 bool find_xyz_wing(Puzzle& puzzle);
 
+// Trace static cell/unit strong and weak links from every candidate in a cell.
+// Apply common consequences (or reject contradictory branches). Return true on
+// candidate removal; leave new singles unsolved and digit caches unchanged.
+bool find_cell_forcing_chain(Puzzle& puzzle);
+
 bool puzzle_is_solved(const Puzzle& puzzle);

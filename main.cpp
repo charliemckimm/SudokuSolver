@@ -24,19 +24,20 @@ int main (int argc, char* argv[]) {
     try {
 
         // Output controls: edit these flags, then rebuild main.exe.
-        const bool print_puzzle_data =          true;  // Puzzle ID, difficulty, and file.
-        const bool print_initial_puzzle =       true;  // Grid before solving.
-        const bool print_solver_messages =      true;   // Start, finish, and stalled solver.
-        const bool print_intermediate_steps =   true;  // Step number, update, and method.
-        const bool print_intermediate_puzzles = true;  // Grid after each step.
-        const bool print_method_changes =       true;  // Strategy switches.
-        const bool print_run_summary =          true;  // Solved status and steps per run.
-        const bool print_method_roadmap =       true;  // Strategy history for the last run.
-        const bool print_final_puzzle =         true;  // Grid after the last run.
         const bool print_solved_status =        true;   // Final "Puzzle solved:" line.
+        
+        const bool print_puzzle_data =          false;  // Puzzle ID, difficulty, and file.
+        const bool print_initial_puzzle =       false;  // Grid before solving.
+        const bool print_solver_messages =      false;   // Start, finish, and stalled solver.
+        const bool print_intermediate_steps =   false;  // Step number, update, and method.
+        const bool print_intermediate_puzzles = false;  // Grid after each step.
+        const bool print_method_changes =       false;  // Strategy switches.
+        const bool print_run_summary =          false;  // Solved status and steps per run.
+        const bool print_method_roadmap =       false;  // Strategy history for the last run.
+        const bool print_final_puzzle =         false;  // Grid after the last run.
         const bool print_run_times =            true;   // Timing statistics for solved puzzles.
 
-        const bool debug_mode =                 true;
+        const bool debug_mode =                 false;
 
         // Load Puzzle
         const LoadedPuzzle loaded = load_puzzle(argc, argv);
@@ -118,6 +119,8 @@ int main (int argc, char* argv[]) {
                         update_flag = find_xy_wing(puzzle);
                     } else if (method == "xyz-wing") {
                         update_flag = find_xyz_wing(puzzle);
+                    } else if (method == "find cell forcing chain") {
+                        update_flag = find_cell_forcing_chain(puzzle);
                     } else {
                         std::cerr << "Unknown method: " << method << std::endl;
                         break;
@@ -158,6 +161,8 @@ int main (int argc, char* argv[]) {
                         method = "xy-wing";
                     } else if (method == "xy-wing") {
                         method = "xyz-wing";
+                    } else if (method == "xyz-wing") {
+                        method = "find cell forcing chain";
                     } else {
                         if (print_solver_messages) std::cout << "No further progress can be made. Exiting." << std::endl;
                         break;

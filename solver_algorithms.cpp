@@ -704,3 +704,107 @@ bool puzzle_is_solved(const Puzzle& puzzle) {
     }
     return true;
 }
+
+bool find_cell_forcing_chain(Puzzle& puzzle) {
+    // Each candidate has two literals: OFF (even) and ON (odd).
+    // Links are built once from the original grid, so these are chains rather
+    // than recursive guessing or dynamically discovered forcing nets.
+    constexpr int literal_count = 81 * 9 * 2;
+    using Consequences = std::array<bool, literal_count>;
+    std::array<std::vector<int>, literal_count> links;
+    std::vector<int> seeds;
+    const auto on = [](int cell, int digit) {
+        return (cell * 9 + digit - 1) * 2 + 1;
+    };
+    const auto add_group = [&links, &seeds](const std::vector<int>& group) {
+        if (group.empty())
+            throw std::logic_error("Cell forcing chain found an empty cell or unit digit");
+        // Exactly one candidate in each cell, and one position per unit/digit.
+        for (int first : group)
+            for (int second : group)
+                if (first != second) links[first].push_back(second ^ 1);
+        if (group.size() == 2) {
+            links[group[0] ^ 1].push_back(group[1]);
+            links[group[1] ^ 1].push_back(group[0]);
+        } else if (group.size() == 1) {
+            seeds.push_back(group.front());
+        }
+    };
+
+    for (int cell = 0; cell < 81; ++cell) {
+        const mask value = puzzle.grid[cell / 9][cell % 9];
+        if (!has(value, 0) && count(value & ALL) != 1)
+            throw std::logic_error("Cell forcing chain found an invalid solved cell");
+        std::vector<int> group;
+        for (int digit = 1; digit <= 9; ++digit)
+            if (has(value, digit)) group.push_back(on(cell, digit));
+        add_group(group);
+    }
+    for (int index = 0; index < 27; ++index) {
+        const auto unit = triplet_unit(index);
+        for (int digit = 1; digit <= 9; ++digit) {
+            std::vector<int> group;
+            for (const auto& position : unit)
+                if (has(puzzle.grid[position.first][position.second], digit))
+                    group.push_back(on(position.first * 9 + position.second, digit));
+            add_group(group);
+        }
+    }
+
+    const auto trace = [&links](Consequences& reached, std::vector<int> pending) {
+        for (std::size_t next = 0; next < pending.size(); ++next) {
+            const int literal = pending[next];
+            if (reached[literal ^ 1]) return false;
+            if (reached[literal]) continue;
+            reached[literal] = true;
+            for (int consequence : links[literal])
+                if (!reached[consequence]) pending.push_back(consequence);
+        }
+        return true;
+    };
+    Consequences baseline{};
+    if (!trace(baseline, seeds))
+        throw std::logic_error("Cell forcing chain found contradictory givens or candidates");
+
+    for (int start = 0; start < 81; ++start) {
+        const mask cell = puzzle.grid[start / 9][start % 9];
+        if (!has(cell, 0) || count(cell & ALL) < 2) continue;
+        Consequences common{};
+        int viable = 0;
+        for (int digit = 1; digit <= 9; ++digit) {
+            if (!has(cell, digit)) continue;
+            Consequences branch = baseline;
+            // A contradiction proves this alternative impossible. It must not
+            // contribute conflicting literals to the common consequences.
+            if (!trace(branch, {on(start, digit)})) continue;
+            if (viable++ == 0) common = branch;
+            else for (int literal = 0; literal < literal_count; ++literal)
+                common[literal] = common[literal] && branch[literal];
+        }
+        if (viable == 0)
+            throw std::logic_error("Cell forcing chain found no viable starting candidate");
+
+        std::array<mask, 81> remaining{};
+        bool update = false;
+        for (int target = 0; target < 81; ++target) {
+            const mask value = puzzle.grid[target / 9][target % 9];
+            remaining[target] = value;
+            if (!has(value, 0)) continue;
+            for (int digit = 1; digit <= 9; ++digit) {
+                if (common[on(target, digit) ^ 1]) remove(remaining[target], digit);
+                if (common[on(target, digit)])
+                    remaining[target] &= static_cast<mask>(digit_mask(digit) | 1u);
+            }
+            if ((remaining[target] & ALL) == 0)
+                throw std::logic_error("Cell forcing chain would empty a cell");
+            update |= remaining[target] != value;
+        }
+        if (update) {
+            // Commit together, preserving flags, caches and the original grid.
+            for (int target = 0; target < 81; ++target)
+                puzzle.grid[target / 9][target % 9] = remaining[target];
+            return true;
+        }
+    }
+    return false;
+}
