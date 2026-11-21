@@ -1,13 +1,15 @@
-#include <iostream>
-#include <string>
-#include <bitset>
-#include <chrono>
-#include <vector>
-
-
-#include "solver_algorithms.h"
 #include "load_puzzle.h"
-#include "puzzle.cpp"
+#include "puzzle.h"
+#include "solver_algorithms.h"
+
+#include <cctype>
+#include <chrono>
+#include <exception>
+#include <iostream>
+#include <sstream>
+#include <string>
+#include <utility>
+#include <vector>
 
 #define RUNS 1
 
@@ -22,17 +24,19 @@ int main (int argc, char* argv[]) {
     try {
 
         // Output controls: edit these flags, then rebuild main.exe.
-        const bool print_puzzle_data =          false;  // Puzzle ID, difficulty, and file.
-        const bool print_initial_puzzle =       false;  // Grid before solving.
-        const bool print_solver_messages =      false;   // Start, finish, and stalled solver.
-        const bool print_intermediate_steps =   false;  // Step number, update, and method.
-        const bool print_intermediate_puzzles = false;  // Grid after each step.
-        const bool print_method_changes =       false;  // Strategy switches.
-        const bool print_run_summary =          false;  // Solved status and steps per run.
-        const bool print_method_roadmap =       false;  // Strategy history for the last run.
-        const bool print_final_puzzle =         false;  // Grid after the last run.
+        const bool print_puzzle_data =          true;  // Puzzle ID, difficulty, and file.
+        const bool print_initial_puzzle =       true;  // Grid before solving.
+        const bool print_solver_messages =      true;   // Start, finish, and stalled solver.
+        const bool print_intermediate_steps =   true;  // Step number, update, and method.
+        const bool print_intermediate_puzzles = true;  // Grid after each step.
+        const bool print_method_changes =       true;  // Strategy switches.
+        const bool print_run_summary =          true;  // Solved status and steps per run.
+        const bool print_method_roadmap =       true;  // Strategy history for the last run.
+        const bool print_final_puzzle =         true;  // Grid after the last run.
         const bool print_solved_status =        true;   // Final "Puzzle solved:" line.
-        const bool print_run_times =            false;   // Timing statistics for solved puzzles.
+        const bool print_run_times =            true;   // Timing statistics for solved puzzles.
+
+        const bool debug_mode =                 true;
 
         // Load Puzzle
         const LoadedPuzzle loaded = load_puzzle(argc, argv);
@@ -98,23 +102,27 @@ int main (int argc, char* argv[]) {
                                 }
                             }
                         }
-                    } else if (method == "reduce candidates") {
-                        for (int box_row = 0; box_row < 3; ++box_row) {
-                            for (int box_col = 0; box_col < 3; ++box_col) {
-                                if (reduce_candidates(puzzle, box_row, box_col)) {
-                                    update_flag = true;
-                                }
-                            }
-                        }
                     } else if (method == "naked pairs") {
                         update_flag = find_naked_pairs(puzzle);
                     } else if (method == "hidden pairs"){
                         update_flag = find_hidden_pairs(puzzle);
+                    } else if (method == "naked triplets") {
+                        update_flag = find_naked_triplets(puzzle);
+                    } else if (method == "hidden triplets") {
+                        update_flag = find_hidden_triplets(puzzle);
+                    } else if (method == "locked candidates pointing") {
+                        update_flag = locked_candidates_pointing(puzzle);
+                    } else if (method == "locked candidates claiming") {
+                        update_flag = locked_candidates_claiming(puzzle);
+                    } else if (method == "xy-wing") {
+                        update_flag = find_xy_wing(puzzle);
+                    } else if (method == "xyz-wing") {
+                        update_flag = find_xyz_wing(puzzle);
                     } else {
                         std::cerr << "Unknown method: " << method << std::endl;
                         break;
                     }
-                
+
                 if (print_intermediate_puzzles) puzzle.decimal_print();
                 if (print_intermediate_steps) {
                     std::cout << "Update = " << update_flag << std::endl;
@@ -135,11 +143,21 @@ int main (int argc, char* argv[]) {
                     if (method == "naked single") {
                         method = "hidden single";
                     } else if (method == "hidden single") {
-                        method = "reduce candidates";
-                    } else if (method == "reduce candidates") {
                         method = "naked pairs";
-                    } else if (method == "naked pairs"){
+                    } else if (method == "naked pairs") {
+                        method = "locked candidates pointing";
+                    } else if (method == "locked candidates pointing") {
+                        method = "locked candidates claiming";
+                    } else if (method == "locked candidates claiming") {
                         method = "hidden pairs";
+                    } else if (method == "hidden pairs") {
+                        method = "naked triplets";
+                    } else if (method == "naked triplets") {
+                        method = "hidden triplets";
+                    } else if (method == "hidden triplets") {
+                        method = "xy-wing";
+                    } else if (method == "xy-wing") {
+                        method = "xyz-wing";
                     } else {
                         if (print_solver_messages) std::cout << "No further progress can be made. Exiting." << std::endl;
                         break;
@@ -154,7 +172,7 @@ int main (int argc, char* argv[]) {
 
                 if (puzzle_is_solved(puzzle)) break; // Exit the loop if the puzzle is solved
 
-        
+
             } // end of while(true) loop
 
             if (print_run_summary) {
@@ -198,13 +216,62 @@ int main (int argc, char* argv[]) {
             std::cout << std::endl;
         }
 
+        while (debug_mode) {
+            std::string input;
+            std::string command;
+
+            std::cout << "Enter Command: ";
+            std::getline(std::cin, input);
+            std::istringstream iss(input);
+
+            if (!(iss >> command)) {
+                continue;
+            }
+
+            if (command == "inspect_cell") {
+                std::string coordinates;
+                if (iss >> coordinates) {
+                    if (coordinates.length() == 1) {
+                        std::string second;
+                        if (iss >> second && second.length() == 1) {
+                            coordinates += second;
+                        }
+                    }
+
+                    if (coordinates.length() == 2 && std::isdigit(coordinates[0]) && std::isdigit(coordinates[1])) {
+                        int x = coordinates[0] - '0';
+                        int y = coordinates[1] - '0';
+                        if (x > 8 || y > 8) {
+                            std::cout << "Invalid coordinates for inspect_cell" << std::endl;
+                            continue;
+                        }
+                        std::cout << "x=" << x << " y=" << y <<std::endl;
+                        std::vector<int> candidates = inspect_cell(puzzle, x, y);
+                        for (int candidate : candidates) {
+                            std::cout << candidate << ' ';
+                        }
+                        std::cout << std::endl;
+                    } else {
+                        std::cout << "Invalid coordinates for inspect_cell" << std::endl;
+                        continue;
+                    }
+                } else {
+                    std::cout << "inspect_cell requires coordinates" << std::endl;
+                    continue;
+                }
+            } else {
+                std::cout << "invalid command" << std::endl;
+                continue;
+            }
+        }
+
     } catch (const std::exception& e) {
         std::cerr << e.what() << std::endl;
         return 1;
     } catch (...) {
         std::cerr << "Unknown exception occurred." << std::endl;
         return 1;
-    }     
+    }
     return 0;
 
 }

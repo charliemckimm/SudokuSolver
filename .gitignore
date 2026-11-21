@@ -1,4 +1,6 @@
 main.exe
 scripts/
 puzzleprint.txt
-tests/
+tests/*
+!tests/xyz_wing_test.cpp
+!tests/triplets_test.cpp

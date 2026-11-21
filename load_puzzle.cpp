@@ -1,11 +1,11 @@
-#include <iostream>
+#include "load_puzzle.h"
+
+#include <cctype>
+#include <chrono>
 #include <fstream>
 #include <random>
-#include <string>
-#include <cctype>
 #include <stdexcept>
-#include <chrono>
-#include "load_puzzle.h"
+#include <string>
 
 #define EASYMAXLINE         100000
 #define MEDIUMMAXLINE       352643

@@ -7,7 +7,7 @@ To build from a terminal opened in the project folder, run:
 .\build.bat
 ```
 
-This compiles `main.cpp`, `solver_algorithms.cpp`, and `load_puzzle.cpp` into `main.exe`, including the Puzzle class from `puzzle.cpp`. It requires `g++` to be installed and available on your `PATH`. In VS Code, **Ctrl+Shift+B** runs the same build script.
+This compiles `main.cpp`, `puzzle.cpp`, `solver_algorithms.cpp`, and `load_puzzle.cpp` into `main.exe`. It requires `g++` to be installed and available on your `PATH`. In VS Code, **Ctrl+Shift+B** runs the same build script.
 
 Initialize the puzzle bank after cloning:
 
@@ -28,7 +28,7 @@ Supported difficulties are `easy`, `medium`, `hard`, and `diabolical`. Omitting 
 To run the naked-pair regression tests:
 
 ```powershell
-g++ -std=c++14 -O2 -Wall -Wextra -pedantic -I . tests/solver_algorithms_test.cpp solver_algorithms.cpp -o solver_tests.exe
+g++ -std=c++14 -O2 -Wall -Wextra -pedantic -I . tests/solver_algorithms_test.cpp puzzle.cpp solver_algorithms.cpp -o solver_tests.exe
 .\solver_tests.exe
 ```
 

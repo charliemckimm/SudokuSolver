@@ -1,19 +1,15 @@
-#include <bitset>
-#include <cstdint>
-#include <stdexcept>
-#include <vector>
-#include <utility>
+#include "solver_algorithms.h"
+
 #include <algorithm>
 #include <array>
-
-
-#include "puzzle.cpp"
-#include "solver_algorithms.h"
+#include <stdexcept>
+#include <utility>
+#include <vector>
 
 /*
 bits: 9 8 7 6 5 4 3 2 1 0
       1 1 1 1 1 1 1 1 1 0/SOLVED FLAG
-    
+
       LSB = 0 --> cell is solved
       LSB = 1 --> cell is not solved
 */
@@ -27,6 +23,24 @@ Returns true if bit d is set in m.
 */
 bool has(mask m, int d) {
     return (m & digit_mask(d)) != 0;
+}
+
+std::vector<int> inspect_cell(Puzzle& puzzle, const int x, const int y) {
+
+    if (x > 8 || x < 0 || y < 0 || y > 8) {
+        throw std::invalid_argument("Invalid cell coordinate");
+    }
+    const auto& cell = puzzle.grid[x][y];
+    std::vector<int> candidates;
+
+    for (int num = 1; num < 10; num++) {
+        if (has(cell, num)) {
+            candidates.push_back(num);
+        }
+    }
+
+    return candidates;
+
 }
 
 /*
@@ -86,7 +100,7 @@ bool square_contains(const Puzzle& puzzle, int x, int y, int d) {
  * @param d the number to search for
  */
 bool col_contains(const Puzzle& puzzle, int x, int d) {
-    
+
     if (x < 0 || x > 8) throw std::invalid_argument("column number must be between 0 and 8");
     return has(puzzle.col_cache[x], d);
 }
@@ -95,8 +109,8 @@ bool col_contains(const Puzzle& puzzle, int x, int d) {
  * @param m the puzzle to consider
  * @param x the row of the cell of interest
  * @param y the column of the cell of interest
- * @brief This function removes candidates from a cell if they are already present in the same row, column, or square. 
- * If the cell is already solved, it returns false. If the cell has only one candidate left after removal, it will not remove that candidate. 
+ * @brief This function removes candidates from a cell if they are already present in the same row, column, or square.
+ * If the cell is already solved, it returns false. If the cell has only one candidate left after removal, it will not remove that candidate.
  * If the cell has no candidates left after removal, it throws a logic_error.
  * A naked single is a cell that has only one candidate left, and this function will not remove that candidate.
 */
@@ -110,7 +124,7 @@ bool find_naked_single(Puzzle& puzzle, int x, int y) {
 
     mask before = cell;
 
-    mask forbidden = 
+    mask forbidden =
         puzzle.row_cache[x] |
         puzzle.col_cache[y] |
         puzzle.box_cache[x / 3][y / 3];
@@ -131,7 +145,7 @@ bool find_naked_single(Puzzle& puzzle, int x, int y) {
     }
 
     return update;
-    
+
 
 }
 
@@ -140,8 +154,8 @@ bool find_naked_single(Puzzle& puzzle, int x, int y) {
 @param x the row of the cell of interest
 @param y the column of the cell of interest
 @brief This function checks if a cell has a hidden single candidate. A hidden single is a
-    candidate that is the only possible candidate for a number in a row, column, or square. If a hidden single is found, 
-    it sets the cell to that candidate and returns true. If no hidden single is found, it returns false.   
+    candidate that is the only possible candidate for a number in a row, column, or square. If a hidden single is found,
+    it sets the cell to that candidate and returns true. If no hidden single is found, it returns false.
 @return true if a hidden single is found and the cell is updated, false otherwise.
 */
 bool find_hidden_single(Puzzle& puzzle, int x, int y) {
@@ -152,7 +166,7 @@ bool find_hidden_single(Puzzle& puzzle, int x, int y) {
     if (count(puzzle.grid[x][y]) == 1) {
         return false;
     }
-    
+
     if (count(puzzle.grid[x][y]) == 2 && has(puzzle.grid[x][y], 0)) {
         remove(puzzle.grid[x][y], 0);
         puzzle.record_solved_digit(x, y);
@@ -162,7 +176,7 @@ bool find_hidden_single(Puzzle& puzzle, int x, int y) {
     if ((puzzle.grid[x][y] & ALL) == 0) {
         throw std::logic_error("Cell has no candidates left");
     }
-    
+
     int box_row = (x / 3) * 3;
     int box_col = (y / 3) * 3;
 
@@ -181,7 +195,7 @@ bool find_hidden_single(Puzzle& puzzle, int x, int y) {
         for (int j = 0; j < 9; ++j) {
             if (has(puzzle.grid[x][j], value)) row_count++;
             if (has(puzzle.grid[j][y], value)) col_count++;
-            
+
         }
 
         for (int dr = 0; dr < 3; ++dr) {
@@ -197,83 +211,153 @@ bool find_hidden_single(Puzzle& puzzle, int x, int y) {
             return true; // Hidden single found and updated
         }
     }
-    
+
     return false; // No hidden single found for this cell
 }
 
 /*
-@param m the puzzle to consider
-@param box_row the row of the 3x3 box to consider (0, 1, or 2)
-@param box_col the column of the 3x3 box to consider (0, 1, or 2)
+@param puzzle the puzzle to consider
 @return true if any candidates were removed, false otherwise
-@brief 
+@brief implements pointing locked_candidates method across all nine boxes
 */
-bool reduce_candidates(Puzzle& puzzle, int box_row, int box_col) {
+bool locked_candidates_pointing(Puzzle& puzzle) {
     bool update = false;
 
     std::vector<std::pair<int, int>> candidates;
 
-    for (int value = 1; value < 10; ++value) {
+    for (int box_row = 0; box_row < 3; ++box_row) {
+        for (int box_col = 0; box_col < 3; ++box_col) {
+            for (int value = 1; value < 10; ++value) {
 
-        candidates.clear();
+                candidates.clear();
 
-        // Check each cell in the 3x3 box for the current candidate value
+                // Check each cell in the 3x3 box for the current candidate value
 
-        for (int i = box_row*3; i < (box_row+1)*3; ++i) { 
-            for (int j = box_col*3; j < (box_col+1)*3; ++j) {
+                for (int i = box_row*3; i < (box_row+1)*3; ++i) {
+                    for (int j = box_col*3; j < (box_col+1)*3; ++j) {
 
-                if (has(puzzle.grid[i][j], value)) {
-                    candidates.push_back(std::make_pair(i, j));
+                        if (has(puzzle.grid[i][j], value)) {
+                            candidates.push_back(std::make_pair(i, j));
+                        }
+
+                    }
+
                 }
 
-            }
+                // If the candidate appears in more than one cell, check if they are all in the same row or column
 
-        }
+                if (candidates.size() > 1) {
+                    const int row = candidates.front().first;
+                    const bool all_in_row = std::all_of(
+                        candidates.begin(),
+                        candidates.end(),
+                        [row](const std::pair<int, int>& p) { return p.first == row; }
+                    );
 
-        // If the candidate appears in more than one cell, check if they are all in the same row or column
+                    const int col = candidates.front().second;
+                    const bool all_in_col = std::all_of(
+                        candidates.begin(),
+                        candidates.end(),
+                        [col](const std::pair<int, int>& p) { return p.second == col; }
+                    );
 
-        if (candidates.size() > 1) {
-            const int row = candidates.front().first;
-            const bool all_in_row = std::all_of(
-                candidates.begin(), 
-                candidates.end(), 
-                [row](const std::pair<int, int>& p) { return p.first == row; }
-            );
-
-            const int col = candidates.front().second;
-            const bool all_in_col = std::all_of(
-                candidates.begin(), 
-                candidates.end(), 
-                [col](const std::pair<int, int>& p) { return p.second == col; }
-            );
-
-            // If all candidates are in the same row, remove this candidate from other cells in that row outside the box
-            if (all_in_row) {
-                for (int j = 0; j < 9; ++j) {
-                    if (j < box_col*3 || j >= (box_col+1)*3) { // Outside the box
-                        if (has(puzzle.grid[row][j], value)) {
-                            remove(puzzle.grid[row][j], value);
-                            update = true;
+                    // If all candidates are in the same row, remove this candidate from other cells in that row outside the box
+                    if (all_in_row) {
+                        for (int j = 0; j < 9; ++j) {
+                            if (j < box_col*3 || j >= (box_col+1)*3) { // Outside the box
+                                if (has(puzzle.grid[row][j], value)) {
+                                    remove(puzzle.grid[row][j], value);
+                                    update = true;
+                                }
+                            }
+                        }
+                    }
+                    // If all candidates are in the same column, remove this candidate from other cells in that column outside the box
+                    if (all_in_col) {
+                        for (int i = 0; i < 9; ++i) {
+                            if (i < box_row*3 || i >= (box_row+1)*3) { // Outside the box
+                                if (has(puzzle.grid[i][col], value)) {
+                                    remove(puzzle.grid[i][col], value);
+                                    update = true;
+                                }
+                            }
                         }
                     }
                 }
-            }
-            // If all candidates are in the same column, remove this candidate from other cells in that column outside the box
-            if (all_in_col) {
-                for (int i = 0; i < 9; ++i) {
-                    if (i < box_row*3 || i >= (box_row+1)*3) { // Outside the box
-                        if (has(puzzle.grid[i][col], value)) {
-                            remove(puzzle.grid[i][col], value);
-                            update = true;
-                        }
-                    }
-                }
+
             }
         }
-
     }
     return update; // Return whether any updates were made
 }
+
+bool locked_candidates_claiming(Puzzle& puzzle) {
+    using Unit = std::array<std::pair<int, int>, 9>;
+    bool update = false;
+
+    std::vector<std::pair<int, int>> candidates;
+
+    const auto eliminate_candidates_in_unit = [&puzzle, &update, &candidates](const Unit& unit) {
+        for (int n = 1; n < 10; n++) {
+            if (std::any_of(unit.begin(), unit.end(),
+                [&puzzle, n](const std::pair<int, int>& p) {
+                    return cell_is(puzzle.grid[p.first][p.second], n);
+                })) continue;
+
+            candidates.clear();
+
+            for (const auto& cell : unit) {
+                if (!has(puzzle.grid[cell.first][cell.second], 0)) continue; // skip if already solved
+                if (has(puzzle.grid[cell.first][cell.second], n)) candidates.push_back(cell); // increment counter if found
+            }
+
+            if (candidates.size() > 3 || candidates.size() < 2) continue;
+
+            const int box_row = candidates.front().first / 3;
+            const int box_col = candidates.front().second / 3;
+
+            const bool same_box = std::all_of(
+                candidates.begin(), candidates.end(),
+                [box_row, box_col](const std::pair<int, int>& p) {
+                    return p.first / 3 == box_row && p.second / 3 == box_col;
+                }
+            );
+
+            if (!same_box) continue;
+
+            // Determine whether this unit is a row or column.
+            const bool is_row = unit.front().first == unit.back().first;
+            const int line = is_row ? unit.front().first : unit.front().second;
+
+            for (int row = box_row * 3; row < box_row * 3 + 3; ++row) {
+                for (int col = box_col * 3; col < box_col * 3 + 3; ++col) {
+                    if (is_row ? row == line : col == line) continue;
+
+                    mask& cell = puzzle.grid[row][col];
+                    if (!has(cell, 0) || !has(cell, n)) continue;
+
+                    remove(cell, n);
+                    update = true;
+                }
+            }
+
+        }
+        
+    };
+
+    for (int index = 0; index < 9; ++index) {
+        Unit row, col;
+        for (int offset = 0; offset < 9; ++offset) {
+            row[offset] = {index, offset};
+            col[offset] = {offset, index};
+        }
+        eliminate_candidates_in_unit(row);
+        eliminate_candidates_in_unit(col);
+    }
+
+    return update;
+}
+
 // Remove a naked pair's digits from other cells in its row, column, or box.
 bool find_naked_pairs(Puzzle& puzzle) {
     using Unit = std::array<std::pair<int, int>, 9>;
@@ -305,7 +389,7 @@ bool find_naked_pairs(Puzzle& puzzle) {
                 update |= candidate != before;
             }
         }
-    };
+    }; 
 
     for (int index = 0; index < 9; ++index) {
         Unit row, col, box;
@@ -377,6 +461,231 @@ bool find_hidden_pairs(Puzzle& puzzle) {
         restrict_pairs(box);
     }
     return update;
+}
+
+namespace {
+using TripletUnit = std::array<std::pair<int, int>, 9>;
+
+// Units 0-8 are rows, 9-17 columns, and 18-26 boxes.
+TripletUnit triplet_unit(int index) {
+    TripletUnit unit;
+    for (int offset = 0; offset < 9; ++offset) {
+        if (index < 9) unit[offset] = {index, offset};
+        else if (index < 18) unit[offset] = {offset, index - 9};
+        else unit[offset] = {((index - 18) / 3) * 3 + offset / 3,
+                             ((index - 18) % 3) * 3 + offset % 3};
+    }
+    return unit;
+}
+}
+
+// Three unsolved cells with two or three candidates each reserve their
+// combined three digits. Stop after one productive pattern to rescan masks.
+bool find_naked_triplets(Puzzle& puzzle) {
+    for (int index = 0; index < 27; ++index) {
+        const auto unit = triplet_unit(index);
+        std::array<mask, 9> candidates{};
+        mask solved = 0;
+        for (int offset = 0; offset < 9; ++offset) {
+            const auto position = unit[offset];
+            const mask cell = puzzle.grid[position.first][position.second];
+            if (!has(cell, 0)) solved |= cell & ALL;
+            else if (count(cell & ALL) >= 2 && count(cell & ALL) <= 3)
+                candidates[offset] = cell & ALL;
+        }
+
+        for (int first = 0; first < 7; ++first) {
+            if (candidates[first] == 0) continue;
+            for (int second = first + 1; second < 8; ++second) {
+                if (candidates[second] == 0) continue;
+                for (int third = second + 1; third < 9; ++third) {
+                    if (candidates[third] == 0) continue;
+                    const mask digits = candidates[first] | candidates[second] | candidates[third];
+                    if (count(digits) != 3 || (digits & solved) != 0) continue;
+
+                    // Validate all targets before changing any of them.
+                    for (int offset = 0; offset < 9; ++offset) {
+                        if (offset == first || offset == second || offset == third) continue;
+                        const auto position = unit[offset];
+                        const mask cell = puzzle.grid[position.first][position.second];
+                        if (has(cell, 0) && (cell & ALL & ~digits) == 0)
+                            throw std::logic_error("Naked triplet would leave a cell with no candidates");
+                    }
+                    bool update = false;
+                    for (int offset = 0; offset < 9; ++offset) {
+                        if (offset == first || offset == second || offset == third) continue;
+                        const auto position = unit[offset];
+                        mask& cell = puzzle.grid[position.first][position.second];
+                        if (!has(cell, 0)) continue;
+                        const mask before = cell;
+                        cell &= static_cast<mask>(~digits);
+                        update |= cell != before;
+                    }
+                    if (update) return true;
+                }
+            }
+        }
+    }
+    return false;
+}
+
+// Three digits occurring only in three unsolved cells reserve those cells;
+// each digit may occur in a different subset of the three cells.
+bool find_hidden_triplets(Puzzle& puzzle) {
+    for (int index = 0; index < 27; ++index) {
+        const auto unit = triplet_unit(index);
+        std::array<unsigned, 10> positions{};
+        mask solved = 0;
+        for (int offset = 0; offset < 9; ++offset) {
+            const auto position = unit[offset];
+            const mask cell = puzzle.grid[position.first][position.second];
+            if (!has(cell, 0)) {
+                solved |= cell & ALL;
+                continue;
+            }
+            for (int digit = 1; digit <= 9; ++digit)
+                if (has(cell, digit)) positions[digit] |= 1u << offset;
+        }
+
+        for (int first = 1; first < 8; ++first) {
+            if (has(solved, first) || positions[first] == 0) continue;
+            for (int second = first + 1; second < 9; ++second) {
+                if (has(solved, second) || positions[second] == 0) continue;
+                for (int third = second + 1; third <= 9; ++third) {
+                    if (has(solved, third) || positions[third] == 0) continue;
+                    const unsigned cells = positions[first] | positions[second] | positions[third];
+                    if (__builtin_popcount(cells) != 3) continue;
+                    const mask keep = 1u | digit_mask(first) | digit_mask(second) | digit_mask(third);
+                    bool update = false;
+                    for (int offset = 0; offset < 9; ++offset) {
+                        if ((cells & (1u << offset)) == 0) continue;
+                        const auto position = unit[offset];
+                        mask& cell = puzzle.grid[position.first][position.second];
+                        const mask before = cell;
+                        cell &= keep;
+                        update |= cell != before;
+                    }
+                    if (update) return true;
+                }
+            }
+        }
+    }
+    return false;
+}
+
+// Remove the wings' shared digit from cells that see both wings.
+// Stop after the first productive pattern so changed masks are rescanned
+// on the next call. Newly created singles are left to find_naked_single.
+bool find_xy_wing(Puzzle& puzzle) {
+    const auto sees = [](int first, int second) { // cells represented using an index between 0 and 80
+        return first != second &&
+            (first / 9 == second / 9 || first % 9 == second % 9 || // first and second cells share a row
+             (first / 27 == second / 27 && first % 9 / 3 == second % 9 / 3)); // first and second cells share a column or box
+    };
+
+    std::vector<int> bivalue_cells;
+    for (int index = 0; index < 81; ++index) {
+        const mask cell = puzzle.grid[index / 9][index % 9];
+        if (has(cell, 0) && count(cell & ALL) == 2)
+            bivalue_cells.push_back(index);
+    }
+
+    for (int pivot : bivalue_cells) { // every bivalue cell is tried as a pivot
+        const mask xy = puzzle.grid[pivot / 9][pivot % 9] & ALL;
+
+        for (std::size_t first = 0; first < bivalue_cells.size(); ++first) {
+
+            const int wing1 = bivalue_cells[first];
+            if (!sees(pivot, wing1)) continue; // skip bivalue cells that don't see the pivot
+
+            const mask xz = puzzle.grid[wing1 / 9][wing1 % 9] & ALL;
+            const mask x = xy & xz;
+            const mask z = xz & static_cast<mask>(~xy);
+            const mask y = xy & static_cast<mask>(~x);
+
+            if (count(x) != 1 || count(z) != 1) continue;
+
+            for (std::size_t second = first + 1; second < bivalue_cells.size(); ++second) {
+
+                const int wing2 = bivalue_cells[second];
+                if (!sees(pivot, wing2)) continue;
+
+                const mask yz = puzzle.grid[wing2 / 9][wing2 % 9] & ALL;
+
+                if (yz != static_cast<mask>(y | z)) continue;
+
+                bool update = false;
+
+                for (int target = 0; target < 81; ++target) {
+                    if (target == pivot || target == wing1 || target == wing2 ||
+                        !sees(target, wing1) || !sees(target, wing2)) continue;
+
+                    mask& cell = puzzle.grid[target / 9][target % 9];
+                    if (!has(cell, 0) || (cell & z) == 0) continue;
+                    if ((cell & ALL) == z)
+                        throw std::logic_error("XY-wing would leave a cell with no candidates");
+                    cell &= static_cast<mask>(~z);
+                    update = true;
+                }
+                if (update) return true;
+            }
+        }
+    }
+    return false;
+}
+
+// Stop after the first productive pattern, as eliminations may change later
+// pivots or pincers. Leave new singles for find_naked_single to solve/cache.
+bool find_xyz_wing(Puzzle& puzzle) {
+    const auto sees = [](int first, int second) {
+        return first != second &&
+            (first / 9 == second / 9 || first % 9 == second % 9 ||
+             (first / 27 == second / 27 && first % 9 / 3 == second % 9 / 3));
+    };
+
+    std::vector<int> bivalue_cells;
+    for (int index = 0; index < 81; ++index) {
+        const mask cell = puzzle.grid[index / 9][index % 9];
+        if (has(cell, 0) && count(cell & ALL) == 2)
+            bivalue_cells.push_back(index);
+    }
+
+    for (int pivot = 0; pivot < 81; ++pivot) {
+        const mask pivot_cell = puzzle.grid[pivot / 9][pivot % 9];
+        const mask xyz = pivot_cell & ALL;
+        if (!has(pivot_cell, 0) || count(xyz) != 3) continue;
+
+        for (std::size_t first = 0; first < bivalue_cells.size(); ++first) {
+            const int wing1 = bivalue_cells[first];
+            if (!sees(pivot, wing1)) continue;
+            const mask xz = puzzle.grid[wing1 / 9][wing1 % 9] & ALL;
+            if ((xz & xyz) != xz) continue;
+
+            for (std::size_t second = first + 1; second < bivalue_cells.size(); ++second) {
+                const int wing2 = bivalue_cells[second];
+                if (!sees(pivot, wing2)) continue;
+                const mask yz = puzzle.grid[wing2 / 9][wing2 % 9] & ALL;
+                const mask z = xz & yz;
+                // Distinct bivalue subsets cover XYZ and share exactly Z.
+                if ((xz | yz) != xyz || count(z) != 1) continue;
+
+                bool update = false;
+                for (int target = 0; target < 81; ++target) {
+                    // sees excludes each pattern cell from being a target.
+                    if (!sees(target, pivot) || !sees(target, wing1) ||
+                        !sees(target, wing2)) continue;
+                    mask& cell = puzzle.grid[target / 9][target % 9];
+                    if (!has(cell, 0) || (cell & z) == 0) continue;
+                    if ((cell & ALL) == z)
+                        throw std::logic_error("XYZ-wing would leave a cell with no candidates");
+                    cell &= static_cast<mask>(~z);
+                    update = true;
+                }
+                if (update) return true;
+            }
+        }
+    }
+    return false;
 }
 
 /*

@@ -1,5 +1,5 @@
-// get_puzzle.h
 #pragma once
+
 #include <string>
 
 struct LoadedPuzzle {
