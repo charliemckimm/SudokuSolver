@@ -1,5 +1,4 @@
 main.exe
-scripts/
 puzzleprint.txt
 tests/*
 !tests/xyz_wing_test.cpp
